@@ -2,7 +2,8 @@
 // Supabase 客户端配置
 // ============================================
 
-const SUPABASE_URL = 'https://subwcjqahjbgkdrocyoz.supabase.co';
+// 透過同源 Cloudflare Worker 反向代理連線 Supabase，避免部分地區直連 *.supabase.co 逾時
+const SUPABASE_URL = `${window.location.origin}/sb-proxy`;
 const SUPABASE_ANON_KEY = 'sb_publishable_g8JbxP_AvORrvkQntqMbSA_HOOlrsP-';
 
 // 初始化 Supabase 客户端（全局可用，变量名用 sb 避免和 CDN 全局对象冲突）
