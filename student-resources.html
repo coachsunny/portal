@@ -449,25 +449,38 @@
       }).join('');
     }
 
+    function toProxiedResourceUrl(url) {
+      if (!url) return url;
+      return url.replace(/^https:\/\/subwcjqahjbgkdrocyoz\.supabase\.co/, window.location.origin + '/sb-proxy');
+    }
+
     function renderResourceCard(r) {
       const isPdf = r.type === 'pdf';
+      const isDoc = r.type === 'md' || r.type === 'html';
       const read = isResourceRead(r.id);
+      const safeTitle = escapeHtml(r.title);
+      const jsTitle = escapeHtml(r.title).replace(/'/g, "\\'");
+      const safeUrl = toProxiedResourceUrl(r.file_url || '');
+      const icon = isPdf ? '📄' : (r.type === 'md' ? '📝' : (r.type === 'html' ? '🌐' : '🎬'));
+      const defaultDesc = isPdf ? 'PDF 文档' : (r.type === 'md' ? 'Markdown 讲义' : (r.type === 'html' ? 'HTML 网页讲义' : '视频课程 · 百度网盘'));
       return `
         <div data-resource-id="${r.id}" class="flex items-center justify-between p-4 border border-gray-100 rounded-lg hover:bg-gray-50 transition ${read ? 'opacity-70' : ''}">
           <div class="flex items-center flex-1 min-w-0">
-            <span class="text-2xl mr-4 flex-shrink-0">${isPdf ? '📄' : '🎬'}</span>
+            <span class="text-2xl mr-4 flex-shrink-0">${icon}</span>
             <div class="min-w-0">
               <div class="flex items-center">
-                <p class="font-medium resource-title ${read ? 'text-gray-400' : 'text-gray-800'} truncate">${escapeHtml(r.title)}</p>
+                <p class="font-medium resource-title ${read ? 'text-gray-400' : 'text-gray-800'} truncate">${safeTitle}</p>
                 ${read ? '<span class="read-tag ml-2 text-xs text-green-600 bg-green-50 px-2 py-0.5 rounded-full flex-shrink-0">✓ 已读</span>' : ''}
               </div>
-              ${r.description ? `<p class="text-xs text-gray-400 truncate mt-1">${escapeHtml(r.description)}</p>` : `<p class="text-xs text-gray-400 mt-1">${isPdf ? 'PDF 文档' : '视频课程 · 百度网盘'}</p>`}
+              ${r.description ? `<p class="text-xs text-gray-400 truncate mt-1">${escapeHtml(r.description)}</p>` : `<p class="text-xs text-gray-400 mt-1">${defaultDesc}</p>`}
             </div>
           </div>
           <div class="flex-shrink-0 ml-4">
-            ${isPdf && r.file_url ? `<a href="${r.file_url}" target="_blank" onclick="markResourceRead(${r.id})" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg transition inline-flex items-center"><span class="mr-1">👁️</span> 查看</a>` : ''}
-            ${isPdf && r.file_url ? `<button onclick="startPdfReading(${r.id}, '${r.file_url}', '${r.title}')" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm rounded-lg transition inline-flex items-center ml-2"><span class="mr-1">🔊</span> 朗读</button>` : ''}
-            ${!isPdf && r.file_url ? `<button onclick="markResourceRead(${r.id}); copyVideoLink('${r.file_url}', '${r.extraction_code || ''}')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg transition inline-flex items-center"><span class="mr-1">📋</span> 复制链接</button>` : ''}
+            ${isPdf && safeUrl ? `<a href="${safeUrl}" target="_blank" onclick="markResourceRead(${r.id})" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg transition inline-flex items-center"><span class="mr-1">👁️</span> 查看</a>` : ''}
+            ${isPdf && safeUrl ? `<button onclick="startPdfReading(${r.id}, '${safeUrl}', '${jsTitle}')" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm rounded-lg transition inline-flex items-center ml-2"><span class="mr-1">🔊</span> 朗读</button>` : ''}
+            ${isDoc && safeUrl ? `<button onclick="openDocViewer(${r.id}, '${safeUrl}', '${jsTitle}', '${r.type}')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg transition inline-flex items-center"><span class="mr-1">👁️</span> 阅读</button>` : ''}
+            ${isDoc && safeUrl ? `<button onclick="startDocReading(${r.id}, '${safeUrl}', '${jsTitle}', '${r.type}')" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm rounded-lg transition inline-flex items-center ml-2"><span class="mr-1">🔊</span> 朗读</button>` : ''}
+            ${!isPdf && !isDoc && r.file_url ? `<button onclick="markResourceRead(${r.id}); copyVideoLink('${r.file_url}', '${r.extraction_code || ''}')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg transition inline-flex items-center"><span class="mr-1">📋</span> 复制链接</button>` : ''}
           </div>
         </div>`;
     }
@@ -998,7 +1011,127 @@
     window.addEventListener('beforeunload', function() {
       stopReadingInternal();
     });
+
+    // 简易 Markdown 转 HTML 渲染（安全转义防 XSS）
+    function renderMarkdownToHtml(md) {
+      let html = escapeHtml(md || '').replace(/\r\n/g, '\n');
+      html = html.replace(/```[\s\S]*?\n([\s\S]*?)```/g, '<pre class="bg-gray-900 text-gray-100 p-3 rounded-lg overflow-x-auto text-xs my-3"><code>$1</code></pre>');
+      html = html.replace(/^### (.+)$/gm, '<h3 class="text-base font-bold text-gray-800 mt-4 mb-2">$1</h3>');
+      html = html.replace(/^## (.+)$/gm, '<h2 class="text-lg font-bold text-gray-900 mt-5 mb-2 pb-1 border-b border-gray-200">$1</h2>');
+      html = html.replace(/^# (.+)$/gm, '<h1 class="text-xl font-bold text-gray-900 mt-4 mb-3">$1</h1>');
+      html = html.replace(/^&gt; (.+)$/gm, '<blockquote class="border-l-4 border-indigo-400 bg-indigo-50/50 pl-3 py-1.5 my-2 text-gray-700">$1</blockquote>');
+      html = html.replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-gray-900">$1</strong>');
+      html = html.replace(/`([^`]+)`/g, '<code class="bg-gray-100 text-indigo-700 px-1.5 py-0.5 rounded text-xs">$1</code>');
+      html = html.replace(/^[-*] (.+)$/gm, '<li class="ml-4 list-disc my-1">$1</li>');
+      html = html.replace(/^\d+\. (.+)$/gm, '<li class="ml-4 list-decimal my-1">$1</li>');
+      html = html.replace(/\n\n+/g, '</p><p class="my-2.5 leading-relaxed">').replace(/\n/g, '<br>');
+      return '<div class="text-sm text-gray-700 leading-relaxed"><p class="my-2">' + html + '</p></div>';
+    }
+
+    // 提取 HTML 纯文本用于朗读
+    function extractPlainTextFromHtml(htmlString) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(htmlString, 'text/html');
+      doc.querySelectorAll('script, style, noscript, svg').forEach(el => el.remove());
+      return (doc.body ? (doc.body.innerText || doc.body.textContent) : doc.documentElement.textContent) || '';
+    }
+
+    // 在线阅读 MD / HTML 文档弹窗
+    async function openDocViewer(resourceId, fileUrl, title, type) {
+      markResourceRead(resourceId);
+      const modal = document.getElementById('doc-viewer-modal');
+      const titleEl = document.getElementById('doc-viewer-title');
+      const bodyEl = document.getElementById('doc-viewer-body');
+      const readBtn = document.getElementById('doc-viewer-read-btn');
+
+      titleEl.textContent = (type === 'md' ? '📝 ' : '🌐 ') + title;
+      bodyEl.innerHTML = '<div class="py-12 text-center text-gray-400 text-sm">正在加载讲义内容...</div>';
+      readBtn.onclick = () => startDocReading(resourceId, fileUrl, title, type);
+      modal.classList.remove('hidden');
+
+      try {
+        const res = await fetch(toProxiedResourceUrl(fileUrl));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const raw = await res.text();
+        if (type === 'md') {
+          bodyEl.innerHTML = `<div class="p-6 max-w-none">${renderMarkdownToHtml(raw)}</div>`;
+        } else {
+          bodyEl.innerHTML = '<iframe id="doc-viewer-iframe" sandbox="allow-same-origin" class="w-full h-full border-0 bg-white"></iframe>';
+          document.getElementById('doc-viewer-iframe').srcdoc = raw;
+        }
+      } catch (e) {
+        bodyEl.innerHTML = `<div class="p-8 text-center text-red-500 text-sm">加载文档失败：${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    function closeDocViewer() {
+      document.getElementById('doc-viewer-modal').classList.add('hidden');
+      document.getElementById('doc-viewer-body').innerHTML = '';
+    }
+
+    // 朗读 MD / HTML 文档
+    async function startDocReading(resourceId, fileUrl, title, type) {
+      try {
+        stopReadingInternal();
+        readerState.currentResourceId = resourceId;
+        readerState.currentPdfUrl = fileUrl;
+        readerState.currentTitle = title;
+
+        document.getElementById('pdf-reader-panel').classList.remove('hidden');
+        document.getElementById('reader-title').textContent = title;
+        document.getElementById('reader-current-text').textContent = '正在加载讲义文本...';
+        document.getElementById('reader-page-info').textContent = '加载中...';
+
+        markResourceRead(resourceId);
+
+        const res = await fetch(toProxiedResourceUrl(fileUrl));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const raw = await res.text();
+        let plainText = type === 'html' ? extractPlainTextFromHtml(raw) : raw.replace(/[#*`>\-]/g, ' ');
+        plainText = plainText.replace(/\s+/g, ' ').trim();
+
+        readerState.pagesText = [plainText];
+        readerState.totalPages = 1;
+        readerState.allSentences = [];
+
+        const sentences = plainText
+          .split(/[。！？.!?\n]+/)
+          .map(s => s.trim())
+          .filter(s => s.length > 0);
+        sentences.forEach(s => {
+          readerState.allSentences.push({ text: s, page: 1 });
+        });
+
+        if (readerState.allSentences.length === 0) {
+          document.getElementById('reader-current-text').textContent = '未提取到可朗读的文本内容';
+          return;
+        }
+
+        readerState.currentSentenceIndex = 0;
+        readerState.isReading = true;
+        readerState.isPaused = false;
+        document.getElementById('play-pause-btn').innerHTML = '⏸️ 暂停';
+        readNextSentence();
+      } catch (e) {
+        console.error('朗读文档失败:', e);
+        alert('朗读文档失败：' + e.message);
+        closePdfReader();
+      }
+    }
   </script>
+  <!-- MD / HTML 文档在线阅读弹窗 -->
+  <div id="doc-viewer-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-gray-200 flex items-center justify-between bg-gray-50 flex-shrink-0">
+        <h3 id="doc-viewer-title" class="text-base font-semibold text-gray-800 truncate pr-4">阅读讲义</h3>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <button id="doc-viewer-read-btn" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs rounded-lg transition">🔊 朗读</button>
+          <button onclick="closeDocViewer()" class="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-200 rounded-lg transition">✕</button>
+        </div>
+      </div>
+      <div id="doc-viewer-body" class="flex-1 overflow-y-auto bg-white"></div>
+    </div>
+  </div>
   <!-- PDF朗读控制面板 -->
   <div id="pdf-reader-panel" class="hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg z-50">
     <div class="max-w-4xl mx-auto px-4 py-3">
