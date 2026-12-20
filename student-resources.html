@@ -1073,38 +1073,73 @@
       return (doc.body ? (doc.body.innerText || doc.body.textContent) : doc.documentElement.textContent) || '';
     }
 
-    // 在线阅读 MD / HTML 文档弹窗
-    async function openDocViewer(resourceId, fileUrl, title, type) {
-      markResourceRead(resourceId);
-      const modal = document.getElementById('doc-viewer-modal');
-      const titleEl = document.getElementById('doc-viewer-title');
-      const bodyEl = document.getElementById('doc-viewer-body');
-      const readBtn = document.getElementById('doc-viewer-read-btn');
+      let docViewerFullscreen = false;
+      let docViewerBlobUrl = null;
 
-      titleEl.textContent = (type === 'md' ? '📝 ' : '🌐 ') + title;
-      bodyEl.innerHTML = '<div class="py-12 text-center text-gray-400 text-sm">正在加载讲义内容...</div>';
-      readBtn.onclick = () => startDocReading(resourceId, fileUrl, title, type);
-      modal.classList.remove('hidden');
-
-      try {
-        const res = await fetch(toProxiedResourceUrl(fileUrl));
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const raw = await res.text();
-        if (type === 'md') {
-          bodyEl.innerHTML = `<div class="p-6 max-w-none">${renderMarkdownToHtml(raw)}</div>`;
+      function toggleDocViewerFullscreen() {
+        const modal = document.getElementById('doc-viewer-modal');
+        const box = document.getElementById('doc-viewer-box');
+        const fsBtn = document.getElementById('doc-viewer-fs-btn');
+        docViewerFullscreen = !docViewerFullscreen;
+        if (docViewerFullscreen) {
+          modal.classList.remove('p-2', 'sm:p-4');
+          box.className = 'bg-white w-screen h-screen flex flex-col overflow-hidden';
+          fsBtn.textContent = '🗗 退出全屏';
         } else {
-          bodyEl.innerHTML = '<iframe id="doc-viewer-iframe" sandbox="allow-same-origin" class="w-full h-full border-0 bg-white"></iframe>';
-          document.getElementById('doc-viewer-iframe').srcdoc = raw;
+          modal.classList.add('p-2', 'sm:p-4');
+          box.className = 'bg-white rounded-2xl shadow-2xl w-[96vw] max-w-7xl h-[92vh] flex flex-col overflow-hidden';
+          fsBtn.textContent = '⛶ 全屏';
         }
-      } catch (e) {
-        bodyEl.innerHTML = `<div class="p-8 text-center text-red-500 text-sm">加载文档失败：${escapeHtml(e.message)}</div>`;
       }
-    }
 
-    function closeDocViewer() {
-      document.getElementById('doc-viewer-modal').classList.add('hidden');
-      document.getElementById('doc-viewer-body').innerHTML = '';
-    }
+      function openDocInNewTab() {
+        if (docViewerBlobUrl) {
+          window.open(docViewerBlobUrl, '_blank');
+        }
+      }
+
+      // 在线阅读 MD / HTML 文档弹窗
+      async function openDocViewer(resourceId, fileUrl, title, type) {
+        markResourceRead(resourceId);
+        const modal = document.getElementById('doc-viewer-modal');
+        const titleEl = document.getElementById('doc-viewer-title');
+        const bodyEl = document.getElementById('doc-viewer-body');
+        const readBtn = document.getElementById('doc-viewer-read-btn');
+        const newTabBtn = document.getElementById('doc-viewer-newtab-btn');
+
+        if (docViewerBlobUrl) { URL.revokeObjectURL(docViewerBlobUrl); docViewerBlobUrl = null; }
+        newTabBtn.classList.add('hidden');
+
+        titleEl.textContent = (type === 'md' ? '📝 ' : '🌐 ') + title;
+        bodyEl.className = type === 'html' ? 'flex-1 overflow-hidden bg-white' : 'flex-1 overflow-y-auto bg-white';
+        bodyEl.innerHTML = '<div class="py-12 text-center text-gray-400 text-sm">正在加载讲义内容...</div>';
+        readBtn.onclick = () => startDocReading(resourceId, fileUrl, title, type);
+        modal.classList.remove('hidden');
+
+        try {
+          const res = await fetch(toProxiedResourceUrl(fileUrl));
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const raw = await res.text();
+          if (type === 'md') {
+            bodyEl.innerHTML = `<div class="p-6 sm:p-10 max-w-4xl mx-auto">${renderMarkdownToHtml(raw)}</div>`;
+          } else {
+            const blob = new Blob([raw], { type: 'text/html;charset=utf-8' });
+            docViewerBlobUrl = URL.createObjectURL(blob);
+            newTabBtn.classList.remove('hidden');
+            bodyEl.innerHTML = '<iframe id="doc-viewer-iframe" sandbox="allow-scripts allow-same-origin" class="w-full h-full border-0 bg-white"></iframe>';
+            document.getElementById('doc-viewer-iframe').srcdoc = raw;
+          }
+        } catch (e) {
+          bodyEl.innerHTML = `<div class="p-8 text-center text-red-500 text-sm">加载文档失败：${escapeHtml(e.message)}</div>`;
+        }
+      }
+
+      function closeDocViewer() {
+        if (docViewerFullscreen) toggleDocViewerFullscreen();
+        if (docViewerBlobUrl) { URL.revokeObjectURL(docViewerBlobUrl); docViewerBlobUrl = null; }
+        document.getElementById('doc-viewer-modal').classList.add('hidden');
+        document.getElementById('doc-viewer-body').innerHTML = '';
+      }
 
     // 朗读 MD / HTML 文档
     async function startDocReading(resourceId, fileUrl, title, type) {
@@ -1157,11 +1192,13 @@
     }
   </script>
   <!-- MD / HTML 文档在线阅读弹窗 -->
-  <div id="doc-viewer-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3 sm:p-6">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-gray-200 flex items-center justify-between bg-gray-50 flex-shrink-0">
-        <h3 id="doc-viewer-title" class="text-base font-semibold text-gray-800 truncate pr-4">阅读讲义</h3>
+  <div id="doc-viewer-modal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-2 sm:p-4">
+    <div id="doc-viewer-box" class="bg-white rounded-2xl shadow-2xl w-[96vw] max-w-7xl h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-2.5 border-b border-gray-200 flex items-center justify-between bg-gray-50 flex-shrink-0">
+        <h3 id="doc-viewer-title" class="text-sm sm:text-base font-semibold text-gray-800 truncate pr-4">阅读讲义</h3>
         <div class="flex items-center gap-2 flex-shrink-0">
+          <button id="doc-viewer-newtab-btn" onclick="openDocInNewTab()" class="hidden px-2.5 py-1.5 bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs rounded-lg transition">↗ 新标签页打开</button>
+          <button id="doc-viewer-fs-btn" onclick="toggleDocViewerFullscreen()" class="px-2.5 py-1.5 bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs rounded-lg transition">⛶ 全屏</button>
           <button id="doc-viewer-read-btn" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs rounded-lg transition">🔊 朗读</button>
           <button onclick="closeDocViewer()" class="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-200 rounded-lg transition">✕</button>
         </div>
