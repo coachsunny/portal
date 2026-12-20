@@ -447,10 +447,14 @@
         <div id="resource-upload-panel" class="hidden space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">资源类型</label>
-            <div class="flex space-x-3">
+            <div class="flex space-x-2">
               <label class="flex-1 flex items-center justify-center p-3 border-2 border-blue-500 bg-blue-50 rounded-lg cursor-pointer transition" id="type-pdf-label">
                 <input type="radio" name="resource-type" value="pdf" checked class="hidden" onchange="switchResourceType('pdf')">
                 <span class="text-center"><span class="text-2xl block mb-1">📄</span><span class="text-sm font-medium">PDF文档</span></span>
+              </label>
+              <label class="flex-1 flex items-center justify-center p-3 border-2 border-gray-200 rounded-lg cursor-pointer transition" id="type-doc-label">
+                <input type="radio" name="resource-type" value="doc" class="hidden" onchange="switchResourceType('doc')">
+                <span class="text-center"><span class="text-2xl block mb-1">📝</span><span class="text-sm font-medium">MD / HTML</span></span>
               </label>
               <label class="flex-1 flex items-center justify-center p-3 border-2 border-gray-200 rounded-lg cursor-pointer transition" id="type-video-label">
                 <input type="radio" name="resource-type" value="video" class="hidden" onchange="switchResourceType('video')">
@@ -473,7 +477,7 @@
           </div>
         </div>
           <div id="pdf-upload-area">
-            <label class="block text-sm font-medium text-gray-700 mb-1">选择 PDF 文件 *</label>
+            <label id="doc-upload-label" class="block text-sm font-medium text-gray-700 mb-1">选择 PDF 文件 *</label>
             <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-blue-400 transition cursor-pointer" onclick="document.getElementById('pdf-file').click()">
               <input type="file" id="pdf-file" accept=".pdf" class="hidden" onchange="onPdfSelected(event)">
               <p class="text-3xl mb-2">📎</p>
@@ -529,10 +533,14 @@
       <div class="p-6 space-y-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">资源类型</label>
-          <div class="flex space-x-3">
+          <div class="flex space-x-2">
             <label class="flex-1 flex items-center justify-center p-3 border-2 border-blue-500 bg-blue-50 rounded-lg cursor-pointer transition" id="lib-type-pdf-label">
               <input type="radio" name="lib-resource-type" value="pdf" checked class="hidden" onchange="switchLibResourceType('pdf')">
               <span class="text-center"><span class="text-2xl block mb-1">📄</span><span class="text-sm font-medium">PDF文档</span></span>
+            </label>
+            <label class="flex-1 flex items-center justify-center p-3 border-2 border-gray-200 rounded-lg cursor-pointer transition" id="lib-type-doc-label">
+              <input type="radio" name="lib-resource-type" value="doc" class="hidden" onchange="switchLibResourceType('doc')">
+              <span class="text-center"><span class="text-2xl block mb-1">📝</span><span class="text-sm font-medium">MD / HTML</span></span>
             </label>
             <label class="flex-1 flex items-center justify-center p-3 border-2 border-gray-200 rounded-lg cursor-pointer transition" id="lib-type-video-label">
               <input type="radio" name="lib-resource-type" value="video" class="hidden" onchange="switchLibResourceType('video')">
@@ -555,7 +563,7 @@
           </div>
         </div>
         <div id="lib-pdf-upload-area">
-          <label class="block text-sm font-medium text-gray-700 mb-1">选择 PDF 文件 *</label>
+          <label id="lib-doc-upload-label" class="block text-sm font-medium text-gray-700 mb-1">选择 PDF 文件 *</label>
           <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-blue-400 transition cursor-pointer" onclick="document.getElementById('lib-pdf-file').click()">
             <input type="file" id="lib-pdf-file" accept=".pdf" class="hidden" onchange="onLibPdfSelected(event)">
             <p class="text-3xl mb-2">📎</p>
@@ -1751,11 +1759,12 @@
                 const readCount = stats ? stats.users.size : 0;
                 const readRate = classStudentCount > 0 ? Math.round(readCount / classStudentCount * 100) : 0;
                 const statsLabel = `<span class="text-xs px-1.5 py-0.5 ${readRate >= 80 ? 'bg-green-100 text-green-600' : readRate >= 50 ? 'bg-yellow-100 text-yellow-600' : 'bg-gray-100 text-gray-500'} rounded ml-1" title="本班${readCount}/${classStudentCount}人看过，共${stats ? stats.count : 0}次">👁 ${readCount}/${classStudentCount}人 (${readRate}%)</span>`;
+                const meta = getClassResourceMeta(r);
                 return `<div class="flex items-center justify-between p-3 border border-gray-100 rounded-lg hover:bg-gray-50 transition">
-                <div class="flex items-center flex-1 min-w-0"><span class="text-xl mr-3 flex-shrink-0">${r.type === 'pdf' ? '📄' : '🎬'}</span>
-                <div class="min-w-0"><p class="text-sm font-medium text-gray-800 truncate">${escapeHtml(r.title)}${statsLabel}</p>${r.description ? `<p class="text-xs text-gray-400 truncate">${escapeHtml(r.description)}</p>` : `<p class="text-xs text-gray-400">${r.type === 'pdf' ? 'PDF文档' : '视频 · 提取码: ' + (r.extraction_code || '无')}</p>`}</div></div>
+                <div class="flex items-center flex-1 min-w-0"><span class="text-xl mr-3 flex-shrink-0">${meta.icon}</span>
+                <div class="min-w-0"><p class="text-sm font-medium text-gray-800 truncate">${escapeHtml(r.title)}${statsLabel}</p>${r.description ? `<p class="text-xs text-gray-400 truncate">${escapeHtml(r.description)}</p>` : `<p class="text-xs text-gray-400">${meta.defaultDesc}</p>`}</div></div>
                 <div class="flex items-center space-x-2 flex-shrink-0 ml-2">
-                  ${r.type === 'pdf' && r.file_url ? `<a href="${r.file_url}" target="_blank" class="px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 rounded-lg transition">查看</a>` : ''}
+                  ${meta.isDoc && r.file_url ? `<a href="${r.file_url}" target="_blank" class="px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 rounded-lg transition">查看</a>` : ''}
                   ${r.type === 'video' && r.file_url ? `<button onclick="copyVideoLink('${r.file_url}', '${r.extraction_code || ''}')" class="px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 rounded-lg transition">复制链接</button>` : ''}
                   <button onclick="removeResourceFromChapter(${c.id}, ${r.id})" class="px-2 py-1.5 text-red-500 hover:bg-red-50 rounded-lg transition text-sm" title="从本章节移除">移除</button>
                 </div></div>`;
@@ -1932,10 +1941,53 @@
       }
     }
 
+    function getClassResourceMeta(r) {
+      if (r.type === 'pdf') return { icon: '📄', defaultDesc: 'PDF文档', isDoc: true };
+      if (r.type === 'md') return { icon: '📝', defaultDesc: 'Markdown 讲义', isDoc: true };
+      if (r.type === 'html') return { icon: '🌐', defaultDesc: 'HTML 网页讲义', isDoc: true };
+      return { icon: '🎬', defaultDesc: '视频 · 提取码: ' + (r.extraction_code || '无'), isDoc: false };
+    }
+
+    async function uploadClassResourceFile(file) {
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      let contentType = 'application/octet-stream';
+      if (ext === 'pdf') contentType = 'application/pdf';
+      else if (ext === 'md' || ext === 'markdown') contentType = 'text/markdown; charset=utf-8';
+      else if (ext === 'html' || ext === 'htm') contentType = 'text/html; charset=utf-8';
+
+      const path = `global/${Date.now()}.${ext || 'pdf'}`;
+      const { error: ue } = await sb.storage.from('resources').upload(path, file, { contentType });
+      if (ue) throw ue;
+      const { data: urlData } = sb.storage.from('resources').getPublicUrl(path);
+      return { url: urlData.publicUrl, ext };
+    }
+
     function switchResourceType(type) {
-      const pl = document.getElementById('type-pdf-label'), vl = document.getElementById('type-video-label'), pa = document.getElementById('pdf-upload-area'), va = document.getElementById('video-link-area');
-      if (type === 'pdf') { pl.className = 'flex-1 flex items-center justify-center p-3 border-2 border-blue-500 bg-blue-50 rounded-lg cursor-pointer transition'; vl.className = 'flex-1 flex items-center justify-center p-3 border-2 border-gray-200 rounded-lg cursor-pointer transition'; pa.classList.remove('hidden'); va.classList.add('hidden'); switchScope('global'); }
-      else { vl.className = 'flex-1 flex items-center justify-center p-3 border-2 border-blue-500 bg-blue-50 rounded-lg cursor-pointer transition'; pl.className = 'flex-1 flex items-center justify-center p-3 border-2 border-gray-200 rounded-lg cursor-pointer transition'; va.classList.remove('hidden'); pa.classList.add('hidden'); switchScope('class'); }
+      const pl = document.getElementById('type-pdf-label'), dl = document.getElementById('type-doc-label'), vl = document.getElementById('type-video-label');
+      const pa = document.getElementById('pdf-upload-area'), va = document.getElementById('video-link-area');
+      const fileInput = document.getElementById('pdf-file'), fileLabel = document.getElementById('doc-upload-label'), fileNameEl = document.getElementById('pdf-file-name');
+      const active = 'flex-1 flex items-center justify-center p-3 border-2 border-blue-500 bg-blue-50 rounded-lg cursor-pointer transition';
+      const inactive = 'flex-1 flex items-center justify-center p-3 border-2 border-gray-200 rounded-lg cursor-pointer transition';
+
+      pl.className = type === 'pdf' ? active : inactive;
+      if (dl) dl.className = type === 'doc' ? active : inactive;
+      vl.className = type === 'video' ? active : inactive;
+
+      if (type === 'pdf' || type === 'doc') {
+        pa.classList.remove('hidden'); va.classList.add('hidden');
+        if (type === 'pdf') {
+          fileInput.accept = '.pdf';
+          if (fileLabel) fileLabel.textContent = '选择 PDF 文件 *';
+          if (!selectedPdfFile) fileNameEl.textContent = '点击选择 PDF 文件';
+        } else {
+          fileInput.accept = '.md,.markdown,.html,.htm';
+          if (fileLabel) fileLabel.textContent = '选择 MD / HTML 文件 *';
+          if (!selectedPdfFile) fileNameEl.textContent = '点击选择 .md 或 .html 文件';
+        }
+        switchScope('global');
+      } else {
+        va.classList.remove('hidden'); pa.classList.add('hidden'); switchScope('class');
+      }
     }
 
     function switchScope(scope) {
@@ -1968,12 +2020,15 @@
       const filtered = allLibraryResources.filter(r => !keyword || r.title.toLowerCase().includes(keyword));
       if (filtered.length === 0) { container.innerHTML = ''; empty.classList.remove('hidden'); return; }
       empty.classList.add('hidden');
-      container.innerHTML = filtered.map(r => `
+      container.innerHTML = filtered.map(r => {
+        const meta = getClassResourceMeta(r);
+        return `
         <label class="flex items-center p-3 border border-gray-200 rounded-lg hover:bg-blue-50 hover:border-blue-300 cursor-pointer transition ${selectedLibraryIds.has(r.id) ? 'bg-blue-50 border-blue-300' : ''}">
           <input type="checkbox" value="${r.id}" ${selectedLibraryIds.has(r.id) ? 'checked' : ''} onchange="toggleLibraryResource(${r.id}, this.checked)" class="mr-3 w-4 h-4 text-blue-600">
-          <span class="text-xl mr-3">${r.type === 'pdf' ? '📄' : '🎬'}</span>
-          <div class="flex-1 min-w-0"><p class="text-sm font-medium text-gray-800 truncate">${escapeHtml(r.title)} ${r.class_id ? '<span class="ml-1 text-xs px-1.5 py-0.5 bg-blue-100 text-blue-600 rounded">本班</span>' : '<span class="ml-1 text-xs px-1.5 py-0.5 bg-green-100 text-green-600 rounded">全局</span>'}</p><p class="text-xs text-gray-400 truncate">${r.description || (r.type === 'pdf' ? 'PDF文档' : '视频 · 提取码: ' + (r.extraction_code || '无'))}</p></div>
-        </label>`).join('');
+          <span class="text-xl mr-3">${meta.icon}</span>
+          <div class="flex-1 min-w-0"><p class="text-sm font-medium text-gray-800 truncate">${escapeHtml(r.title)} ${r.class_id ? '<span class="ml-1 text-xs px-1.5 py-0.5 bg-blue-100 text-blue-600 rounded">本班</span>' : '<span class="ml-1 text-xs px-1.5 py-0.5 bg-green-100 text-green-600 rounded">全局</span>'}</p><p class="text-xs text-gray-400 truncate">${r.description || meta.defaultDesc}</p></div>
+        </label>`;
+      }).join('');
     }
 
     function filterLibrary() { renderLibraryList(); }
@@ -2000,22 +2055,19 @@
         if (!title) { alert('请输入资源标题'); return; }
         btn.disabled = true; btn.textContent = '保存中...';
         try {
-          let fileUrl = '', code = '';
-          if (type === 'pdf') {
-            if (!selectedPdfFile) { alert('请选择 PDF 文件'); btn.disabled = false; btn.textContent = '保存并添加'; return; }
-            const ext = selectedPdfFile.name.split('.').pop() || 'pdf';
-            const path = `global/${Date.now()}.${ext}`;
-            const { data: ud, error: ue } = await sb.storage.from('resources').upload(path, selectedPdfFile);
-            if (ue) throw ue;
-            const { data: urlData } = sb.storage.from('resources').getPublicUrl(path);
-            fileUrl = urlData.publicUrl;
+          let fileUrl = '', code = '', finalType = type;
+          if (type === 'pdf' || type === 'doc') {
+            if (!selectedPdfFile) { alert(type === 'pdf' ? '请选择 PDF 文件' : '请选择 MD 或 HTML 文件'); btn.disabled = false; btn.textContent = '保存并添加'; return; }
+            const uploaded = await uploadClassResourceFile(selectedPdfFile);
+            fileUrl = uploaded.url;
+            if (type === 'doc') finalType = (uploaded.ext === 'html' || uploaded.ext === 'htm') ? 'html' : 'md';
           } else {
             fileUrl = document.getElementById('video-url').value.trim(); code = document.getElementById('video-code').value.trim();
             if (!fileUrl) { alert('请输入网盘链接'); btn.disabled = false; btn.textContent = '保存并添加'; return; }
           }
           // 先插入资源（全局或本班专属）
           const scope = document.querySelector('input[name="resource-scope"]:checked').value;
-          const resourceData = { type, title, file_url: fileUrl, extraction_code: code, description };
+          const resourceData = { type: finalType, title, file_url: fileUrl, extraction_code: code, description };
           if (scope === 'class') resourceData.class_id = parseInt(classId);
           const { data: newRes, error: re } = await sb.from('resources').insert(resourceData).select();
           if (re) throw re;
@@ -2061,19 +2113,22 @@
       const filtered = allLibraryResources.filter(r => !keyword || r.title.toLowerCase().includes(keyword));
       if (filtered.length === 0) { container.innerHTML = ''; empty.classList.remove('hidden'); return; }
       empty.classList.add('hidden');
-      container.innerHTML = filtered.map(r => `
+      container.innerHTML = filtered.map(r => {
+        const meta = getClassResourceMeta(r);
+        return `
         <div class="flex items-center justify-between p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition">
           <div class="flex items-center flex-1 min-w-0">
-            <span class="text-xl mr-3 flex-shrink-0">${r.type === 'pdf' ? '📄' : '🎬'}</span>
-            <div class="min-w-0"><p class="text-sm font-medium text-gray-800 truncate">${escapeHtml(r.title)} ${r.class_id ? '<span class="ml-1 text-xs px-1.5 py-0.5 bg-blue-100 text-blue-600 rounded">本班</span>' : '<span class="ml-1 text-xs px-1.5 py-0.5 bg-green-100 text-green-600 rounded">全局</span>'}</p><p class="text-xs text-gray-400 truncate">${r.description || (r.type === 'pdf' ? 'PDF文档' : '视频 · 提取码: ' + (r.extraction_code || '无'))}</p></div>
+            <span class="text-xl mr-3 flex-shrink-0">${meta.icon}</span>
+            <div class="min-w-0"><p class="text-sm font-medium text-gray-800 truncate">${escapeHtml(r.title)} ${r.class_id ? '<span class="ml-1 text-xs px-1.5 py-0.5 bg-blue-100 text-blue-600 rounded">本班</span>' : '<span class="ml-1 text-xs px-1.5 py-0.5 bg-green-100 text-green-600 rounded">全局</span>'}</p><p class="text-xs text-gray-400 truncate">${r.description || meta.defaultDesc}</p></div>
           </div>
           <div class="flex items-center space-x-2 flex-shrink-0 ml-2">
-            ${r.type === 'pdf' && r.file_url ? `<a href="${r.file_url}" target="_blank" class="px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 rounded-lg transition">查看</a>` : ''}
+            ${meta.isDoc && r.file_url ? `<a href="${r.file_url}" target="_blank" class="px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 rounded-lg transition">查看</a>` : ''}
             ${r.type === 'video' && r.file_url ? `<button onclick="copyVideoLink('${r.file_url}', '${r.extraction_code || ''}')" class="px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 rounded-lg transition">复制链接</button>` : ''}
             <button onclick="editLibraryResource(${r.id})" class="px-2 py-1.5 text-gray-500 hover:bg-gray-100 rounded-lg transition text-sm" title="编辑">✏️</button>
             <button onclick="deleteLibraryResource(${r.id})" class="px-2 py-1.5 text-red-500 hover:bg-red-50 rounded-lg transition text-sm" title="删除">🗑️</button>
           </div>
-        </div>`).join('');
+        </div>`;
+      }).join('');
     }
 
     function filterManageLibrary() { renderManageLibraryList(); }
@@ -2092,9 +2147,31 @@
     function closeLibUploadModal() { document.getElementById('lib-upload-modal').classList.add('hidden'); libSelectedPdfFile = null; }
 
     function switchLibResourceType(type) {
-      const pl = document.getElementById('lib-type-pdf-label'), vl = document.getElementById('lib-type-video-label'), pa = document.getElementById('lib-pdf-upload-area'), va = document.getElementById('lib-video-link-area');
-      if (type === 'pdf') { pl.className = 'flex-1 flex items-center justify-center p-3 border-2 border-blue-500 bg-blue-50 rounded-lg cursor-pointer transition'; vl.className = 'flex-1 flex items-center justify-center p-3 border-2 border-gray-200 rounded-lg cursor-pointer transition'; pa.classList.remove('hidden'); va.classList.add('hidden'); switchLibScope('global'); }
-      else { vl.className = 'flex-1 flex items-center justify-center p-3 border-2 border-blue-500 bg-blue-50 rounded-lg cursor-pointer transition'; pl.className = 'flex-1 flex items-center justify-center p-3 border-2 border-gray-200 rounded-lg cursor-pointer transition'; va.classList.remove('hidden'); pa.classList.add('hidden'); switchLibScope('class'); }
+      const pl = document.getElementById('lib-type-pdf-label'), dl = document.getElementById('lib-type-doc-label'), vl = document.getElementById('lib-type-video-label');
+      const pa = document.getElementById('lib-pdf-upload-area'), va = document.getElementById('lib-video-link-area');
+      const fileInput = document.getElementById('lib-pdf-file'), fileLabel = document.getElementById('lib-doc-upload-label'), fileNameEl = document.getElementById('lib-pdf-file-name');
+      const active = 'flex-1 flex items-center justify-center p-3 border-2 border-blue-500 bg-blue-50 rounded-lg cursor-pointer transition';
+      const inactive = 'flex-1 flex items-center justify-center p-3 border-2 border-gray-200 rounded-lg cursor-pointer transition';
+
+      pl.className = type === 'pdf' ? active : inactive;
+      if (dl) dl.className = type === 'doc' ? active : inactive;
+      vl.className = type === 'video' ? active : inactive;
+
+      if (type === 'pdf' || type === 'doc') {
+        pa.classList.remove('hidden'); va.classList.add('hidden');
+        if (type === 'pdf') {
+          fileInput.accept = '.pdf';
+          if (fileLabel) fileLabel.textContent = '选择 PDF 文件 *';
+          if (!libSelectedPdfFile) fileNameEl.textContent = '点击选择 PDF 文件';
+        } else {
+          fileInput.accept = '.md,.markdown,.html,.htm';
+          if (fileLabel) fileLabel.textContent = '选择 MD / HTML 文件 *';
+          if (!libSelectedPdfFile) fileNameEl.textContent = '点击选择 .md 或 .html 文件';
+        }
+        switchLibScope('global');
+      } else {
+        va.classList.remove('hidden'); pa.classList.add('hidden'); switchLibScope('class');
+      }
     }
 
     function onLibPdfSelected(e) { const f = e.target.files[0]; if (!f) return; if (f.size > 10*1024*1024) { alert('文件大小不能超过 10MB'); e.target.value = ''; return; } libSelectedPdfFile = f; document.getElementById('lib-pdf-file-name').textContent = '✅ ' + f.name + ' (' + (f.size/1024).toFixed(1) + ' KB)'; }
@@ -2106,21 +2183,18 @@
       if (!title) { alert('请输入资源标题'); return; }
       const btn = document.getElementById('lib-save-btn'); btn.disabled = true; btn.textContent = '保存中...';
       try {
-        let fileUrl = '', code = '';
-        if (type === 'pdf') {
-          if (!libSelectedPdfFile) { alert('请选择 PDF 文件'); btn.disabled = false; btn.textContent = '保存到资源库'; return; }
-          const ext = libSelectedPdfFile.name.split('.').pop() || 'pdf';
-          const path = `global/${Date.now()}.${ext}`;
-          const { data: ud, error: ue } = await sb.storage.from('resources').upload(path, libSelectedPdfFile);
-          if (ue) throw ue;
-          const { data: urlData } = sb.storage.from('resources').getPublicUrl(path);
-          fileUrl = urlData.publicUrl;
+        let fileUrl = '', code = '', finalType = type;
+        if (type === 'pdf' || type === 'doc') {
+          if (!libSelectedPdfFile) { alert(type === 'pdf' ? '请选择 PDF 文件' : '请选择 MD 或 HTML 文件'); btn.disabled = false; btn.textContent = '保存到资源库'; return; }
+          const uploaded = await uploadClassResourceFile(libSelectedPdfFile);
+          fileUrl = uploaded.url;
+          if (type === 'doc') finalType = (uploaded.ext === 'html' || uploaded.ext === 'htm') ? 'html' : 'md';
         } else {
           fileUrl = document.getElementById('lib-video-url').value.trim(); code = document.getElementById('lib-video-code').value.trim();
           if (!fileUrl) { alert('请输入网盘链接'); btn.disabled = false; btn.textContent = '保存到资源库'; return; }
         }
         const scope = document.querySelector('input[name="lib-resource-scope"]:checked').value;
-        const resourceData = { type, title, file_url: fileUrl, extraction_code: code, description };
+        const resourceData = { type: finalType, title, file_url: fileUrl, extraction_code: code, description };
         if (scope === 'class') resourceData.class_id = parseInt(classId);
         const { error } = await sb.from('resources').insert(resourceData);
         if (error) throw error;
@@ -2137,15 +2211,16 @@
       // 填充表单
       document.getElementById('edit-resource-title').value = r.title || '';
       document.getElementById('edit-resource-desc').value = r.description || '';
-      document.getElementById('edit-resource-type-label').textContent = r.type === 'pdf' ? '📄 PDF文档' : '🎬 视频(网盘)';
+      const editMeta = getClassResourceMeta(r);
+      document.getElementById('edit-resource-type-label').textContent = editMeta.icon + ' ' + editMeta.defaultDesc;
       // 资源范围
       if (r.class_id) switchEditScope('class'); else switchEditScope('global');
-      // PDF或视频
-      if (r.type === 'pdf') {
+      // 文档或视频
+      if (editMeta.isDoc) {
         document.getElementById('edit-pdf-area').classList.remove('hidden');
         document.getElementById('edit-video-area').classList.add('hidden');
         document.getElementById('edit-current-pdf-link').href = r.file_url || '#';
-        document.getElementById('edit-pdf-file-name').textContent = '点击选择新PDF替换（选填）';
+        document.getElementById('edit-pdf-file-name').textContent = '点击选择新文件替换（选填）';
       } else {
         document.getElementById('edit-pdf-area').classList.add('hidden');
         document.getElementById('edit-video-area').classList.remove('hidden');
@@ -2205,14 +2280,14 @@
           updates.extraction_code = code;
         }
 
-        // PDF类型：如果选择了新文件，上传替换
-        if (r.type === 'pdf' && editSelectedPdfFile) {
+        // 文档类型（PDF/MD/HTML）：如果选择了新文件，上传替换
+        if ((r.type === 'pdf' || r.type === 'md' || r.type === 'html') && editSelectedPdfFile) {
           if (editSelectedPdfFile.size > 10 * 1024 * 1024) { alert('文件不能超过10MB'); btn.disabled = false; btn.textContent = '保存修改'; return; }
-          const filePath = `resources/${Date.now()}_${editSelectedPdfFile.name}`;
-          const { error: uploadError } = await sb.storage.from('class-materials').upload(filePath, editSelectedPdfFile, { contentType: 'application/pdf' });
-          if (uploadError) throw uploadError;
-          const { data: urlData } = sb.storage.from('class-materials').getPublicUrl(filePath);
-          updates.file_url = urlData.publicUrl;
+          const uploaded = await uploadClassResourceFile(editSelectedPdfFile);
+          updates.file_url = uploaded.url;
+          if (uploaded.ext === 'html' || uploaded.ext === 'htm') updates.type = 'html';
+          else if (uploaded.ext === 'md' || uploaded.ext === 'markdown') updates.type = 'md';
+          else if (uploaded.ext === 'pdf') updates.type = 'pdf';
         }
 
         const { error } = await sb.from('resources').update(updates).eq('id', editingResourceId);
